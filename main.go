@@ -6,6 +6,7 @@ import (
 	"net"
 	"os"
 
+	"github.com/armon/go-socks5"
 	"tailscale.com/tsnet"
 )
 
@@ -19,6 +20,23 @@ func main() {
 		Dir:      "/root/tsnet-state",
 	}
 	defer s.Close()
+
+	// SOCKS5 proxy on tailnet :1080, egress = this sandbox (Singapore)
+	socksLn, err := s.Listen("tcp", ":1080")
+	if err != nil {
+		log.Fatalf("socks listen: %v", err)
+	}
+	srv, err := socks5.New(&socks5.Config{})
+	if err != nil {
+		log.Fatalf("socks config: %v", err)
+	}
+	go func() {
+		log.Printf("socks5 listening on tailnet :1080")
+		if err := srv.Serve(socksLn); err != nil {
+			log.Printf("socks serve: %v", err)
+		}
+	}()
+
 	ln, err := s.Listen("tcp", ":22")
 	if err != nil {
 		log.Fatalf("listen: %v", err)
